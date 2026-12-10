@@ -1,0 +1,13 @@
+services:
+  catalog:
+    build: .
+    container_name: CatalogWeb
+    ports:
+      - "${PORT:-8090}:8090"
+    volumes:
+      - ./data:/data          # catalog.sqlite живёт здесь
+    env_file: .env
+    environment:
+      - DATA_PATH=/data
+      - TZ=Europe/Moscow
+    restart: unless-stopped

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Образцы <small>{{ total }}</small></h1>
+<form class="filters" method="get" action="/samples">
+  <input type="search" name="q" value="{{ q }}" placeholder="шифр, имя, проект">
+  <select name="project">
+    <option value="">все проекты</option>
+    {% for p in projects %}<option value="{{ p }}" {% if p == project %}selected{% endif %}>{{ p }}</option>{% endfor %}
+  </select>
+  <select name="kind">
+    <option value="">все типы</option>
+    <option value="sample" {% if kind == "sample" %}selected{% endif %}>образец</option>
+    <option value="blank" {% if kind == "blank" %}selected{% endif %}>бланк</option>
+  </select>
+  <select name="status">
+    <option value="">все статусы</option>
+    {% for st in ["active", "needs_review", "qc_fail"] %}
+    <option value="{{ st }}" {% if st == status %}selected{% endif %}>{{ st }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit">Найти</button>
+</form>
+
+<table>
+  <thead><tr><th>ID</th><th>Имя</th><th>Проект</th><th>Тип</th><th>Дата</th><th class="num">Съёмок</th><th>Статус</th></tr></thead>
+  <tbody>
+  {% for sample, project_name in rows %}
+    <tr>
+      <td><a href="/samples/{{ sample.sample_id }}">{{ sample.sample_id }}</a></td>
+      <td>{{ sample.name }}</td>
+      <td>{{ project_name or sample.project_id }}</td>
+      <td>{{ "бланк" if sample.kind == "blank" else "образец" }}</td>
+      <td>{{ sample.sample_date or "—" }}</td>
+      <td class="num">{{ sample.n_runs }}</td>
+      <td><span class="tag {{ sample.status }}">{{ sample.status }}</span></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+{% if pages > 1 %}
+<div class="pager">
+  {% if page > 1 %}<a href="/samples?q={{ q }}&project={{ project }}&kind={{ kind }}&status={{ status }}&page={{ page - 1 }}">← назад</a>{% endif %}
+  <span>стр. {{ page }} из {{ pages }}</span>
+  {% if page < pages %}<a href="/samples?q={{ q }}&project={{ project }}&kind={{ kind }}&status={{ status }}&page={{ page + 1 }}">вперёд →</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

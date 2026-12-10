@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<p><a href="/samples">← к образцам</a></p>
+<h1>{{ sample.name }} <small>{{ sample.sample_id }}</small></h1>
+<dl class="meta">
+  <dt>Проект</dt><dd>{% if project %}<a href="/projects/{{ project.project_id }}">{{ project.name }}</a>{% else %}{{ sample.project_id }}{% endif %}</dd>
+  <dt>Тип</dt><dd>{{ "бланк" if sample.kind == "blank" else "образец" }}</dd>
+  <dt>Дата</dt><dd>{{ sample.sample_date or "—" }}</dd>
+  <dt>Статус</dt><dd><span class="tag {{ sample.status }}">{{ sample.status }}</span></dd>
+  {% if sample.note %}<dt>Примечание</dt><dd>{{ sample.note }}</dd>{% endif %}
+</dl>
+
+<h2>Съёмки ({{ runs|length }})</h2>
+<table>
+  <thead><tr><th>run_id</th><th>Дата</th><th>Статус</th><th>fid</th><th class="num">Размер</th><th>Где лежит</th></tr></thead>
+  <tbody>
+  {% for r in runs %}
+    <tr>
+      <td>{{ r.run_id }}</td>
+      <td>{{ r.run_date or "—" }}</td>
+      <td>{{ r.status }}</td>
+      <td><code title="{{ r.fid_sha256 }}">{{ (r.fid_sha256 or "")[:12] }}</code></td>
+      <td class="num">{{ "%.1f МБ"|format(r.size_bytes / 1048576) if r.size_bytes else "—" }}</td>
+      <td>
+        {% for loc in r.locations %}
+          <div class="loc"><span class="drive">{{ loc.drive }}</span> {{ loc.path }}</div>
+        {% else %}
+          <em>нет локаций</em>
+        {% endfor %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

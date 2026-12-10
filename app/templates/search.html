@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Поиск</h1>
+<form class="filters" method="get" action="/search">
+  <input type="search" name="q" value="{{ q }}" placeholder="шифр, run_id, fid, проект" autofocus>
+  <button type="submit">Найти</button>
+</form>
+
+{% if q %}
+  <h2>Образцы ({{ samples|length }})</h2>
+  <table>
+    <thead><tr><th>ID</th><th>Имя</th><th>Проект</th><th>Статус</th></tr></thead>
+    <tbody>
+    {% for s in samples %}
+      <tr>
+        <td><a href="/samples/{{ s.sample_id }}">{{ s.sample_id }}</a></td>
+        <td>{{ s.name }}</td>
+        <td>{{ s.project_id }}</td>
+        <td>{{ s.status }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Съёмки ({{ runs|length }})</h2>
+  <table>
+    <thead><tr><th>run_id</th><th>Образец</th><th>Дата</th><th>fid</th></tr></thead>
+    <tbody>
+    {% for r in runs %}
+      <tr>
+        <td>{{ r.run_id }}</td>
+        <td><a href="/samples/{{ r.sample_id }}">{{ r.sample_id }}</a></td>
+        <td>{{ r.run_date or "—" }}</td>
+        <td><code>{{ (r.fid_sha256 or "")[:12] }}</code></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+{% endif %}
+{% endblock %}

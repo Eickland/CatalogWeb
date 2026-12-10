@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Сводка</h1>
+<div class="cards">
+  <div class="card"><span>{{ s.samples }}</span>образцов</div>
+  <div class="card"><span>{{ s.blanks }}</span>бланков</div>
+  <div class="card"><span>{{ s.runs }}</span>съёмок</div>
+  <div class="card"><span>{{ s.files }}</span>объектов</div>
+  <div class="card"><span>{{ s.locations }}</span>локаций</div>
+  <div class="card"><span>{{ s.needs_review }}</span>на проверку</div>
+</div>
+
+<h2>Проекты</h2>
+<table>
+  <thead><tr><th>Проект</th><th class="num">Образцов</th><th class="num">Съёмок</th></tr></thead>
+  <tbody>
+  {% for p in s.projects %}
+    <tr>
+      <td><a href="/projects/{{ p.project_id }}">{{ p.name }}</a></td>
+      <td class="num">{{ p.n_samples }}</td>
+      <td class="num">{{ p.n_runs }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>Последние съёмки</h2>
+<table>
+  <thead><tr><th>Съёмка</th><th>Образец</th><th>Дата</th><th>Статус</th></tr></thead>
+  <tbody>
+  {% for run, name, kind in latest %}
+    <tr>
+      <td><a href="/samples/{{ run.sample_id }}">{{ run.run_id }}</a></td>
+      <td>{{ name }} {% if kind == "blank" %}<em>бланк</em>{% endif %}</td>
+      <td>{{ run.run_date or "—" }}</td>
+      <td>{{ run.status }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

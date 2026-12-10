@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Проекты</h1>
+<table>
+  <thead><tr><th>ID</th><th>Название</th><th class="num">Образцов</th><th class="num">Съёмок</th></tr></thead>
+  <tbody>
+  {% for p in projects %}
+    <tr>
+      <td><a href="/projects/{{ p.project_id }}">{{ p.project_id }}</a></td>
+      <td>{{ p.name }}</td>
+      <td class="num">{{ p.n_samples }}</td>
+      <td class="num">{{ p.n_runs }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

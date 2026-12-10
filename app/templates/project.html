@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<p><a href="/projects">← к проектам</a></p>
+<h1>{{ project.name }}</h1>
+<p class="muted">ID: {{ project.project_id }}</p>
+
+<h2>Образцы ({{ samples|length }})</h2>
+<table>
+  <thead><tr><th>ID</th><th>Имя</th><th>Тип</th><th>Дата</th><th class="num">Съёмок</th><th>Статус</th></tr></thead>
+  <tbody>
+  {% for s in samples %}
+    <tr>
+      <td><a href="/samples/{{ s.sample_id }}">{{ s.sample_id }}</a></td>
+      <td>{{ s.name }}</td>
+      <td>{{ "бланк" if s.kind == "blank" else "образец" }}</td>
+      <td>{{ s.sample_date or "—" }}</td>
+      <td class="num">{{ s.n_runs }}</td>
+      <td><span class="tag {{ s.status }}">{{ s.status }}</span></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
