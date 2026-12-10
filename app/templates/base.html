@@ -4,16 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ title }}</title>
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="{{ root }}/static/style.css">
 </head>
 <body>
 <header>
-  <a class="brand" href="/">Каталог масс-спектров</a>
+  <a class="brand" href="{{ root }}/">Каталог масс-спектров</a>
   <nav>
-    <a href="/samples">Образцы</a>
-    <a href="/projects">Проекты</a>
-    <a href="/search">Поиск</a>
-    <a href="/api/docs">API</a>
+    <a href="{{ root }}/samples">Образцы</a>
+    <a href="{{ root }}/projects">Проекты</a>
+    <a href="{{ root }}/search">Поиск</a>
+    <a href="{{ root }}/api/docs">API</a>
   </nav>
 </header>
 <main>

@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block content %}
-<p><a href="/samples">← к образцам</a></p>
+<p><a href="{{ root }}/samples">← к образцам</a></p>
 <h1>{{ sample.name }} <small>{{ sample.sample_id }}</small></h1>
 <dl class="meta">
-  <dt>Проект</dt><dd>{% if project %}<a href="/projects/{{ project.project_id }}">{{ project.name }}</a>{% else %}{{ sample.project_id }}{% endif %}</dd>
+  <dt>Проект</dt><dd>{% if project %}<a href="{{ root }}/projects/{{ project.project_id }}">{{ project.name }}</a>{% else %}{{ sample.project_id }}{% endif %}</dd>
   <dt>Тип</dt><dd>{{ "бланк" if sample.kind == "blank" else "образец" }}</dd>
   <dt>Дата</dt><dd>{{ sample.sample_date or "—" }}</dd>
   <dt>Статус</dt><dd><span class="tag {{ sample.status }}">{{ sample.status }}</span></dd>

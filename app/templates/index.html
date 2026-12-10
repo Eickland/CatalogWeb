@@ -16,7 +16,7 @@
   <tbody>
   {% for p in s.projects %}
     <tr>
-      <td><a href="/projects/{{ p.project_id }}">{{ p.name }}</a></td>
+      <td><a href="{{ root }}/projects/{{ p.project_id }}">{{ p.name }}</a></td>
       <td class="num">{{ p.n_samples }}</td>
       <td class="num">{{ p.n_runs }}</td>
     </tr>
@@ -30,7 +30,7 @@
   <tbody>
   {% for run, name, kind in latest %}
     <tr>
-      <td><a href="/samples/{{ run.sample_id }}">{{ run.run_id }}</a></td>
+      <td><a href="{{ root }}/samples/{{ run.sample_id }}">{{ run.run_id }}</a></td>
       <td>{{ name }} {% if kind == "blank" %}<em>бланк</em>{% endif %}</td>
       <td>{{ run.run_date or "—" }}</td>
       <td>{{ run.status }}</td>

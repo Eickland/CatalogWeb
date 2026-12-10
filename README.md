@@ -47,6 +47,10 @@ docker compose up -d --build
 
 Данные — в `./data` (том). Обновление: `git pull && docker compose up -d --build`.
 
+По умолчанию порт публикуется только на `127.0.0.1` (`BIND_ADDR`) — каталог
+предполагается за HTTPS-прокси. Для быстрой отладки без прокси можно поставить
+`BIND_ADDR=0.0.0.0`, но пароль и ключ пойдут открытым текстом.
+
 ## Развёртывание на VPS
 
 1. Скопировать проект на сервер (git или `scp -r`).
@@ -60,8 +64,15 @@ docker compose exec catalog python scripts/seed_from_catalog.py \
     --source /data/upload/catalog.sqlite --target /data/catalog.sqlite
 ```
 
-5. Поставить HTTPS-прокси (Caddy/nginx) перед контейнером: пароль и ключ
-   по HTTP идут открытым текстом.
+5. Поставить HTTPS-прокси (nginx/certbot или Caddy) перед контейнером: пароль и
+   ключ по HTTP идут открытым текстом. Каталог умеет жить и на отдельном
+   домене/поддомене, и по пути вида `/catalog/` на общем домене — см.
+   [docs/https.md](docs/https.md) и готовые конфиги в `deploy/`.
+
+При публикации по пути (`https://домен/catalog/`) задайте `ROOT_PATH=/catalog`:
+nginx срезает префикс и проксирует на контейнер, а контейнер запускается с
+`uvicorn --root-path /catalog`, поэтому ссылки и `/static` генерируются уже с
+префиксом. При отдельном домене/поддомене `ROOT_PATH` пуст.
 
 ## API
 
@@ -77,7 +88,28 @@ docker compose exec catalog python scripts/seed_from_catalog.py \
 | GET | `/api/search?q=` | образцы и съёмки по шифру, `run_id`, `fid` |
 
 Доступ: HTTP Basic (`WEB_USER`/`WEB_PASSWORD`) или заголовок `X-API-Key`.
-`/api/health` открыт для healthcheck.
+Ключ действует только на пути `/api/` и HTML-интерфейс не открывает.
+`/api/health` открыт для healthcheck. При публикации по пути (`ROOT_PATH=/catalog`)
+адреса API выглядят как `https://домен/catalog/api/...`.
+
+## Переменные окружения
+
+| Переменная | По умолчанию | Назначение |
+|---|---|---|
+| `DATA_PATH` | `./data` | каталог с `catalog.sqlite` |
+| `DATABASE_URL` | SQLite в `DATA_PATH` | можно указать PostgreSQL |
+| `WEB_USER` / `WEB_PASSWORD` | `lab` / пусто | HTTP Basic; пустой пароль — интерфейс открыт |
+| `API_KEY` | пусто | заголовок `X-API-Key` для `/api/` |
+| `PORT` | `8090` | порт на хосте |
+| `BIND_ADDR` | `127.0.0.1` | адрес публикации порта (`0.0.0.0` — наружу, для отладки) |
+| `ROOT_PATH` | пусто | префикс за прокси, например `/catalog` |
+
+## Тесты
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+```
 
 ## Связь с MassSpectrumWeb (вариант B + A)
 

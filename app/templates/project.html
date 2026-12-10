@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-<p><a href="/projects">← к проектам</a></p>
+<p><a href="{{ root }}/projects">← к проектам</a></p>
 <h1>{{ project.name }}</h1>
 <p class="muted">ID: {{ project.project_id }}</p>
 
@@ -10,7 +10,7 @@
   <tbody>
   {% for s in samples %}
     <tr>
-      <td><a href="/samples/{{ s.sample_id }}">{{ s.sample_id }}</a></td>
+      <td><a href="{{ root }}/samples/{{ s.sample_id }}">{{ s.sample_id }}</a></td>
       <td>{{ s.name }}</td>
       <td>{{ "бланк" if s.kind == "blank" else "образец" }}</td>
       <td>{{ s.sample_date or "—" }}</td>

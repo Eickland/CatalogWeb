@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Поиск</h1>
-<form class="filters" method="get" action="/search">
+<form class="filters" method="get" action="{{ root }}/search">
   <input type="search" name="q" value="{{ q }}" placeholder="шифр, run_id, fid, проект" autofocus>
   <button type="submit">Найти</button>
 </form>
@@ -13,7 +13,7 @@
     <tbody>
     {% for s in samples %}
       <tr>
-        <td><a href="/samples/{{ s.sample_id }}">{{ s.sample_id }}</a></td>
+        <td><a href="{{ root }}/samples/{{ s.sample_id }}">{{ s.sample_id }}</a></td>
         <td>{{ s.name }}</td>
         <td>{{ s.project_id }}</td>
         <td>{{ s.status }}</td>
@@ -29,7 +29,7 @@
     {% for r in runs %}
       <tr>
         <td>{{ r.run_id }}</td>
-        <td><a href="/samples/{{ r.sample_id }}">{{ r.sample_id }}</a></td>
+        <td><a href="{{ root }}/samples/{{ r.sample_id }}">{{ r.sample_id }}</a></td>
         <td>{{ r.run_date or "—" }}</td>
         <td><code>{{ (r.fid_sha256 or "")[:12] }}</code></td>
       </tr>

@@ -3,11 +3,15 @@ services:
     build: .
     container_name: CatalogWeb
     ports:
-      - "${PORT:-8090}:8090"
+      # BIND_ADDR=127.0.0.1 — порт доступен только reverse-proxy на хосте (HTTPS).
+      # Для временной отладки без прокси можно поставить BIND_ADDR=0.0.0.0.
+      - "${BIND_ADDR:-127.0.0.1}:${PORT:-8090}:8090"
     volumes:
       - ./data:/data          # catalog.sqlite живёт здесь
     env_file: .env
     environment:
       - DATA_PATH=/data
       - TZ=Europe/Moscow
+      # /catalog — путь на общем домене, пусто — отдельный домен/поддомен
+      - ROOT_PATH=${ROOT_PATH:-}
     restart: unless-stopped

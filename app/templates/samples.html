@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Образцы <small>{{ total }}</small></h1>
-<form class="filters" method="get" action="/samples">
+<form class="filters" method="get" action="{{ root }}/samples">
   <input type="search" name="q" value="{{ q }}" placeholder="шифр, имя, проект">
   <select name="project">
     <option value="">все проекты</option>
@@ -26,7 +26,7 @@
   <tbody>
   {% for sample, project_name in rows %}
     <tr>
-      <td><a href="/samples/{{ sample.sample_id }}">{{ sample.sample_id }}</a></td>
+      <td><a href="{{ root }}/samples/{{ sample.sample_id }}">{{ sample.sample_id }}</a></td>
       <td>{{ sample.name }}</td>
       <td>{{ project_name or sample.project_id }}</td>
       <td>{{ "бланк" if sample.kind == "blank" else "образец" }}</td>
@@ -40,9 +40,9 @@
 
 {% if pages > 1 %}
 <div class="pager">
-  {% if page > 1 %}<a href="/samples?q={{ q }}&project={{ project }}&kind={{ kind }}&status={{ status }}&page={{ page - 1 }}">← назад</a>{% endif %}
+  {% if page > 1 %}<a href="{{ root }}/samples?q={{ q }}&project={{ project }}&kind={{ kind }}&status={{ status }}&page={{ page - 1 }}">← назад</a>{% endif %}
   <span>стр. {{ page }} из {{ pages }}</span>
-  {% if page < pages %}<a href="/samples?q={{ q }}&project={{ project }}&kind={{ kind }}&status={{ status }}&page={{ page + 1 }}">вперёд →</a>{% endif %}
+  {% if page < pages %}<a href="{{ root }}/samples?q={{ q }}&project={{ project }}&kind={{ kind }}&status={{ status }}&page={{ page + 1 }}">вперёд →</a>{% endif %}
 </div>
 {% endif %}
 {% endblock %}

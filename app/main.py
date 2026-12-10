@@ -31,15 +31,49 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title=config.TITLE, version="1.0", lifespan=lifespan)
+app = FastAPI(
+    title=config.TITLE,
+    version="1.0",
+    lifespan=lifespan,
+    root_path=config.ROOT_PATH,
+    docs_url="/api/docs",
+    openapi_url="/api/openapi.json",
+    redoc_url=None,
+)
+
+
+def route_path(request: Request) -> str:
+    """Путь запроса без учёта префикса прокси (``/catalog``)."""
+    path = request.scope.get("path") or "/"
+    root = (request.scope.get("root_path") or "").rstrip("/")
+    if root and (path == root or path.startswith(root + "/")):
+        path = path[len(root):] or "/"
+    return path
+
+
+def page_root(request: Request) -> str:
+    """Префикс для ссылок и статики в шаблонах."""
+    return (request.scope.get("root_path") or "").rstrip("/")
+
+
+def render(request: Request, name: str, context: Dict[str, Any]) -> HTMLResponse:
+    context.setdefault("title", config.TITLE)
+    context["root"] = page_root(request)
+    return templates.TemplateResponse(request, name, context)
 
 
 @app.middleware("http")
 async def auth(request: Request, call_next):
-    path = request.url.path
+    # Страховка: если процесс запущен без `uvicorn --root-path` (например,
+    # вручную), префикс всё равно берём из конфигурации.
+    if config.ROOT_PATH and not request.scope.get("root_path"):
+        request.scope["root_path"] = config.ROOT_PATH
+    path = route_path(request)
     if not config.WEB_PASSWORD or path == "/api/health" or path.startswith("/static"):
         return await call_next(request)
-    if config.API_KEY and request.headers.get("x-api-key") == config.API_KEY:
+    # ключ API действует только на JSON API, но не открывает HTML-интерфейс
+    if (config.API_KEY and path.startswith("/api/")
+            and request.headers.get("x-api-key") == config.API_KEY):
         return await call_next(request)
     header = request.headers.get("authorization", "")
     if header.startswith("Basic "):
@@ -145,8 +179,8 @@ def index(request: Request, db: Session = Depends(get_db)):
         .join(Sample, Sample.sample_id == Run.sample_id)
         .order_by(Run.run_date.desc(), Run.run_id.desc()).limit(10)
     ).all()
-    return templates.TemplateResponse(request, "index.html", {
-        "s": s, "latest": latest, "title": config.TITLE,
+    return render(request, "index.html", {
+        "s": s, "latest": latest,
     })
 
 
@@ -162,10 +196,10 @@ def samples_page(request: Request, q: str = "", project: str = "", kind: str = "
         .where(*conds).order_by(Sample.sample_id).limit(limit).offset(offset)
     ).all()
     projects = [p["project_id"] for p in project_counts(db)]
-    return templates.TemplateResponse(request, "samples.html", {
+    return render(request, "samples.html", {
         "rows": rows, "total": total, "page": page, "pages": max((total + 49) // 50, 1),
         "q": q, "project": project, "kind": kind, "status": status,
-        "projects": projects, "title": config.TITLE,
+        "projects": projects,
     })
 
 
@@ -178,15 +212,15 @@ def sample_page(request: Request, sample_id: str, db: Session = Depends(get_db))
                       .order_by(Run.run_date.desc(), Run.run_id.desc())).all()
     payloads = [run_payload(db, r) for r in runs]
     project = db.get(Project, sample.project_id)
-    return templates.TemplateResponse(request, "sample.html", {
-        "sample": sample, "runs": payloads, "project": project, "title": config.TITLE,
+    return render(request, "sample.html", {
+        "sample": sample, "runs": payloads, "project": project,
     })
 
 
 @app.get("/projects", response_class=HTMLResponse, include_in_schema=False)
 def projects_page(request: Request, db: Session = Depends(get_db)):
-    return templates.TemplateResponse(request, "projects.html", {
-        "projects": project_counts(db), "title": config.TITLE,
+    return render(request, "projects.html", {
+        "projects": project_counts(db),
     })
 
 
@@ -197,16 +231,16 @@ def project_page(request: Request, project_id: str, db: Session = Depends(get_db
         raise HTTPException(404, "проект не найден")
     samples = db.scalars(select(Sample).where(Sample.project_id == project_id)
                          .order_by(Sample.name).limit(1000)).all()
-    return templates.TemplateResponse(request, "project.html", {
-        "project": project, "samples": samples, "title": config.TITLE,
+    return render(request, "project.html", {
+        "project": project, "samples": samples,
     })
 
 
 @app.get("/search", response_class=HTMLResponse, include_in_schema=False)
 def search_page(request: Request, q: str = "", db: Session = Depends(get_db)):
     samples, runs = search(db, q) if q else ([], [])
-    return templates.TemplateResponse(request, "search.html", {
-        "q": q, "samples": samples, "runs": runs, "title": config.TITLE,
+    return render(request, "search.html", {
+        "q": q, "samples": samples, "runs": runs,
     })
 
 

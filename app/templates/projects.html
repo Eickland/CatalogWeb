@@ -6,7 +6,7 @@
   <tbody>
   {% for p in projects %}
     <tr>
-      <td><a href="/projects/{{ p.project_id }}">{{ p.project_id }}</a></td>
+      <td><a href="{{ root }}/projects/{{ p.project_id }}">{{ p.project_id }}</a></td>
       <td>{{ p.name }}</td>
       <td class="num">{{ p.n_samples }}</td>
       <td class="num">{{ p.n_runs }}</td>
