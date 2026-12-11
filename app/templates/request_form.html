@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{% if mode == 'new' %}Новая заявка{% else %}Заявка {{ code }}{% endif %}</h1>
+
+{% if errors %}
+<div class="flash bad">
+  <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<form method="post" enctype="multipart/form-data"
+      action="{{ root }}{% if mode == 'new' %}/requests{% else %}/requests/{{ code }}{% endif %}"
+      class="stack">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+
+  <label>Название заявки
+    <input name="title" value="{{ values.title }}" required maxlength="300" placeholder="Например: серия BC, сентябрь 2026">
+  </label>
+
+  <label>Проект
+    <select name="project_id" required>
+      <option value="">— выберите проект —</option>
+      {% for p in projects %}
+      <option value="{{ p.project_id }}" {% if p.project_id == values.project_id %}selected{% endif %}>{{ p.name }}</option>
+      {% endfor %}
+    </select>
+  </label>
+
+  <label>Примечание
+    <textarea name="note" rows="2" placeholder="Что важно знать оператору">{{ values.note }}</textarea>
+  </label>
+
+  <h2>Пробы</h2>
+  <p class="muted">Шифр — как в журнале, например <code>BC-1-2</code>. Можно добавить несколько строк.</p>
+  <table class="items" id="items-table">
+    <thead><tr><th>Шифр</th><th>Тип</th><th>Дата</th><th>Описание</th><th></th></tr></thead>
+    <tbody>
+    {% for it in values['items'] %}
+      <tr>
+        <td><input name="cipher" value="{{ it.cipher or '' }}" placeholder="BC-1-2" maxlength="200"></td>
+        <td>
+          <select name="kind">
+            <option value="sample" {% if (it.kind or 'sample') == 'sample' %}selected{% endif %}>образец</option>
+            <option value="blank" {% if it.kind == 'blank' %}selected{% endif %}>бланк</option>
+          </select>
+        </td>
+        <td><input type="date" name="sample_date" value="{{ it.sample_date or '' }}"></td>
+        <td><input name="description" value="{{ it.description or '' }}" placeholder="кратко"></td>
+        <td><button type="button" class="link" onclick="removeRow(this)">удалить</button></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <div><button type="button" class="link" onclick="addRow()">+ добавить строку</button></div>
+
+  <h2>Протокол приготовления</h2>
+  <p class="muted">PDF, DOCX, XLSX, CSV или TXT, до {{ max_mb }} МБ. Один файл на заявку; для отправки на проверку он обязателен.</p>
+  {% if protocol_name %}
+  <p class="muted">Приложен: <a href="{{ root }}/requests/{{ code }}/protocol">{{ protocol_name }}</a> — можно заменить, выбрав новый файл.</p>
+  {% endif %}
+  <input type="file" name="protocol" accept=".pdf,.docx,.xlsx,.csv,.txt">
+
+  <div class="actions">
+    <button type="submit" name="action" value="draft" class="secondary">Сохранить черновик</button>
+    <button type="submit" name="action" value="submit">Отправить на проверку</button>
+    <a class="btn-link" href="{{ root }}{% if mode == 'new' %}/requests{% else %}/requests/{{ code }}{% endif %}">Отмена</a>
+  </div>
+</form>
+
+<script>
+function addRow() {
+  const body = document.querySelector('#items-table tbody');
+  const row = document.createElement('tr');
+  row.innerHTML = '<td><input name="cipher" placeholder="BC-1-2" maxlength="200"></td>' +
+    '<td><select name="kind"><option value="sample">образец</option><option value="blank">бланк</option></select></td>' +
+    '<td><input type="date" name="sample_date"></td>' +
+    '<td><input name="description" placeholder="кратко"></td>' +
+    '<td><button type="button" class="link" onclick="removeRow(this)">удалить</button></td>';
+  body.appendChild(row);
+}
+function removeRow(btn) {
+  const body = document.querySelector('#items-table tbody');
+  if (body.rows.length > 1) btn.closest('tr').remove();
+}
+</script>
+{% endblock %}

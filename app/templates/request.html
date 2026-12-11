@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head-row">
+  <h1>{{ req.code }} <small>{{ req.title }}</small></h1>
+  <span class="state {{ req.state }}">{{ state_labels.get(req.state, req.state) }}</span>
+</div>
+
+{% if msg %}<div class="flash ok">{{ msg }}</div>{% endif %}
+{% if err %}<div class="flash bad">{{ err }}</div>{% endif %}
+
+<dl class="meta">
+  <dt>Проект</dt><dd><a href="{{ root }}/projects/{{ req.project_id }}">{{ req.project_id }}</a></dd>
+  <dt>Автор</dt><dd>{{ names.get(req.author_login, req.author_login) }}</dd>
+  <dt>Создана</dt><dd>{{ req.created_at }}</dd>
+  <dt>Отправлена</dt><dd>{{ req.submitted_at or "—" }}</dd>
+  {% if req.decided_at %}<dt>Решение</dt><dd>{{ req.decided_at }} · {{ names.get(req.decided_by, req.decided_by) }}</dd>{% endif %}
+  {% if req.note %}<dt>Примечание</dt><dd>{{ req.note }}</dd>{% endif %}
+</dl>
+
+<div class="actions">
+  {% if perms.edit %}<a class="btn" href="{{ root }}/requests/{{ req.code }}/edit">Редактировать</a>{% endif %}
+  {% if perms.submit %}
+  <form method="post" action="{{ root }}/requests/{{ req.code }}/submit" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit">Отправить на проверку</button>
+  </form>
+  {% endif %}
+  {% if perms.withdraw %}
+  <form method="post" action="{{ root }}/requests/{{ req.code }}/withdraw" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit" class="secondary">Отозвать</button>
+  </form>
+  {% endif %}
+  {% if perms.decide %}
+  <form method="post" action="{{ root }}/requests/{{ req.code }}/approve" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit">Одобрить</button>
+  </form>
+  {% endif %}
+</div>
+
+{% if perms.decide %}
+<form method="post" action="{{ root }}/requests/{{ req.code }}/reject" class="reject-box">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Отклонить с комментарием (что исправить)
+    <textarea name="text" rows="2" required></textarea>
+  </label>
+  <button type="submit" class="danger">Отклонить заявку</button>
+</form>
+{% endif %}
+
+<h2>Протокол приготовления</h2>
+{% if req.protocol_path %}
+<p><a href="{{ root }}/requests/{{ req.code }}/protocol">{{ req.protocol_name }}</a>
+  <span class="muted">{{ (req.protocol_size / 1048576) | round(1) }} МБ · sha256 {{ req.protocol_sha256[:12] }}…</span></p>
+{% else %}
+<p class="muted">Не приложен.</p>
+{% endif %}
+
+<h2>Пробы ({{ rows|length }})</h2>
+<table>
+  <thead>
+    <tr><th>Шифр</th><th>Тип</th><th>Дата</th><th>Описание</th><th>Проба</th><th>Этап</th>{% if perms.measure %}<th></th>{% endif %}</tr>
+  </thead>
+  <tbody>
+  {% for item, stage in rows %}
+    <tr>
+      <td>{{ item.cipher }}</td>
+      <td>{{ "бланк" if item.kind == "blank" else "образец" }}</td>
+      <td>{{ item.sample_date or "—" }}</td>
+      <td>{{ item.description }}</td>
+      <td>{% if item.sample_id %}<a href="{{ root }}/samples/{{ item.sample_id }}">{{ item.sample_id }}</a>{% else %}—{% endif %}</td>
+      <td>{% if stage %}<span class="stage {{ stage }}">{{ stage_labels.get(stage, stage) }}</span>{% else %}—{% endif %}</td>
+      {% if perms.measure %}
+      <td>
+        {% if stage == "awaiting_run" %}
+        <form method="post" action="{{ root }}/requests/{{ req.code }}/measured" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="item_id" value="{{ item.id }}">
+          <button type="submit" class="small">снято</button>
+        </form>
+        {% endif %}
+      </td>
+      {% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+{% if perms.measure %}
+<div class="actions">
+  <form method="post" action="{{ root }}/requests/{{ req.code }}/measured" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit" class="secondary">Отметить все снятыми</button>
+  </form>
+</div>
+{% endif %}
+
+<h2>Комментарии</h2>
+{% for c in comments %}
+<div class="comment {{ 'reject' if c.kind == 'reject' }}">
+  <div class="comment-head">{{ names.get(c.author_login, c.author_login) }} · {{ c.created_at }}{% if c.kind == 'reject' %} · <b>отклонение</b>{% endif %}</div>
+  <div class="comment-text">{{ c.text }}</div>
+</div>
+{% else %}
+<p class="muted">Пока нет.</p>
+{% endfor %}
+
+<form method="post" action="{{ root }}/requests/{{ req.code }}/comment" class="stack">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <textarea name="text" rows="2" placeholder="Комментарий" required></textarea>
+  <div><button type="submit" class="secondary">Добавить комментарий</button></div>
+</form>
+
+<h2>История</h2>
+<ul class="events">
+  {% for e in events %}
+  <li>{{ e.created_at }} · {{ names.get(e.actor_login, e.actor_login) }} · {{ e.action }}{% if e.details %} — {{ e.details }}{% endif %}</li>
+  {% else %}
+  <li class="muted">Пусто.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

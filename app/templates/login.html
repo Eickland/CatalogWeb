@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Вход · Каталог масс-спектров</title>
+  <link rel="stylesheet" href="{{ root }}/static/style.css">
+</head>
+<body class="login-body">
+<main class="login-box">
+  <h1>Каталог масс-спектров</h1>
+  <p class="muted">Вход для сотрудников и оператора</p>
+  {% if error %}<div class="flash bad">{{ error }}</div>{% endif %}
+  <form method="post" action="{{ root }}/login" class="stack">
+    <label>Логин
+      <input name="login" value="{{ login or '' }}" autofocus autocomplete="username">
+    </label>
+    <label>Пароль
+      <input name="password" type="password" autocomplete="current-password">
+    </label>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button type="submit">Войти</button>
+  </form>
+</main>
+</body>
+</html>

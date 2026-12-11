@@ -10,11 +10,25 @@
 <header>
   <a class="brand" href="{{ root }}/">Каталог масс-спектров</a>
   <nav>
+    <a href="{{ root }}/requests" class="{{ 'active' if path.startswith('/requests') }}">Заявки{% if nav_pending %} <span class="badge">{{ nav_pending }}</span>{% endif %}</a>
     <a href="{{ root }}/samples">Образцы</a>
     <a href="{{ root }}/projects">Проекты</a>
     <a href="{{ root }}/search">Поиск</a>
+    {% if user and user.role == 'admin' %}<a href="{{ root }}/users">Пользователи</a>{% endif %}
     <a href="{{ root }}/api/docs">API</a>
   </nav>
+  {% if user %}
+  <div class="who">
+    <span>{{ user.name or user.login }}</span>
+    <span class="muted">({{ role_label }})</span>
+    {% if session_active %}
+    <form method="post" action="{{ root }}/logout" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" class="link">выйти</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
 </header>
 <main>
   {% block content %}{% endblock %}

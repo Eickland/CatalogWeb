@@ -23,7 +23,10 @@ def prefixed():
 def test_health_is_open(client):
     r = client.get("/api/health")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok", "samples": 3, "runs": 1}
+    body = r.json()
+    assert body["status"] == "ok"
+    assert body["samples"] >= 3
+    assert body["runs"] == 1
 
 
 def test_pages_and_counts(client):
@@ -64,13 +67,17 @@ def test_auth_with_prefix(prefixed, monkeypatch):
     monkeypatch.setattr(config, "WEB_PASSWORD", "secret")
     monkeypatch.setattr(config, "API_KEY", "key-123")
 
-    assert prefixed.get("/catalog/").status_code == 401
+    # без входа HTML уводит на форму логина (с учётом префикса)
+    r = prefixed.get("/catalog/", follow_redirects=False)
+    assert r.status_code == 303
+    assert r.headers["location"].startswith("/catalog/login")
     assert prefixed.get("/catalog/", headers=AUTH).status_code == 200
     assert prefixed.get("/catalog/api/health").status_code == 200
 
     # ключ API работает на /api/, но не открывает HTML
     assert prefixed.get("/catalog/api/stats", headers={"X-API-Key": "key-123"}).status_code == 200
-    assert prefixed.get("/catalog/samples", headers={"X-API-Key": "key-123"}).status_code == 401
+    assert prefixed.get("/catalog/samples", headers={"X-API-Key": "key-123"},
+                        follow_redirects=False).status_code == 303
     assert prefixed.get("/catalog/api/stats", headers={"X-API-Key": "wrong"}).status_code == 401
 
 

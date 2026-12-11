@@ -24,4 +24,8 @@ API_KEY = os.getenv("API_KEY", "")
 # "" — корень домена или отдельный поддомен, "/catalog" — путь на общем домене.
 ROOT_PATH = normalize_root_path(os.getenv("ROOT_PATH", ""))
 
+# Сессии пользователей и файлы протоколов
+SESSION_DAYS = int(os.getenv("SESSION_DAYS", "14"))
+PROTOCOL_MAX_MB = int(os.getenv("PROTOCOL_MAX_MB", "20"))
+
 TITLE = os.getenv("TITLE", "Каталог масс-спектров")

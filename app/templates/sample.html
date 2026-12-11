@@ -7,6 +7,8 @@
   <dt>Тип</dt><dd>{{ "бланк" if sample.kind == "blank" else "образец" }}</dd>
   <dt>Дата</dt><dd>{{ sample.sample_date or "—" }}</dd>
   <dt>Статус</dt><dd><span class="tag {{ sample.status }}">{{ sample.status }}</span></dd>
+  <dt>Этап</dt><dd><span class="stage {{ sample.stage }}">{{ stage_labels.get(sample.stage, sample.stage) }}</span>
+    {% if request_ref %} · заявка <a href="{{ root }}/requests/{{ request_ref.code }}">{{ request_ref.code }}</a>{% endif %}</dd>
   {% if sample.note %}<dt>Примечание</dt><dd>{{ sample.note }}</dd>{% endif %}
 </dl>
 

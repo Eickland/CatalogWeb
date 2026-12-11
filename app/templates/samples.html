@@ -18,11 +18,17 @@
     <option value="{{ st }}" {% if st == status %}selected{% endif %}>{{ st }}</option>
     {% endfor %}
   </select>
+  <select name="stage">
+    <option value="">все этапы</option>
+    {% for st, label in stage_labels.items() %}
+    <option value="{{ st }}" {% if st == stage %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
   <button type="submit">Найти</button>
 </form>
 
 <table>
-  <thead><tr><th>ID</th><th>Имя</th><th>Проект</th><th>Тип</th><th>Дата</th><th class="num">Съёмок</th><th>Статус</th></tr></thead>
+  <thead><tr><th>ID</th><th>Имя</th><th>Проект</th><th>Тип</th><th>Дата</th><th class="num">Съёмок</th><th>Статус</th><th>Этап</th></tr></thead>
   <tbody>
   {% for sample, project_name in rows %}
     <tr>
@@ -33,6 +39,7 @@
       <td>{{ sample.sample_date or "—" }}</td>
       <td class="num">{{ sample.n_runs }}</td>
       <td><span class="tag {{ sample.status }}">{{ sample.status }}</span></td>
+      <td><span class="stage {{ sample.stage }}">{{ stage_labels.get(sample.stage, sample.stage) }}</span></td>
     </tr>
   {% endfor %}
   </tbody>
@@ -40,9 +47,9 @@
 
 {% if pages > 1 %}
 <div class="pager">
-  {% if page > 1 %}<a href="{{ root }}/samples?q={{ q }}&project={{ project }}&kind={{ kind }}&status={{ status }}&page={{ page - 1 }}">← назад</a>{% endif %}
+  {% if page > 1 %}<a href="{{ root }}/samples?q={{ q }}&project={{ project }}&kind={{ kind }}&status={{ status }}&stage={{ stage }}&page={{ page - 1 }}">← назад</a>{% endif %}
   <span>стр. {{ page }} из {{ pages }}</span>
-  {% if page < pages %}<a href="{{ root }}/samples?q={{ q }}&project={{ project }}&kind={{ kind }}&status={{ status }}&page={{ page + 1 }}">вперёд →</a>{% endif %}
+  {% if page < pages %}<a href="{{ root }}/samples?q={{ q }}&project={{ project }}&kind={{ kind }}&status={{ status }}&stage={{ stage }}&page={{ page + 1 }}">вперёд →</a>{% endif %}
 </div>
 {% endif %}
 {% endblock %}
