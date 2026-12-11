@@ -15,14 +15,8 @@
   </select>
   <select name="status" aria-label="Статус">
     <option value="">все статусы</option>
-    {% for code, label in [("active", "активен"), ("needs_review", "на проверке"), ("qc_fail", "брак QC")] %}
-    <option value="{{ code }}" {% if code == status %}selected{% endif %}>{{ label }}</option>
-    {% endfor %}
-  </select>
-  <select name="stage">
-    <option value="">все этапы</option>
-    {% for st, label in stage_labels.items() %}
-    <option value="{{ st }}" {% if st == stage %}selected{% endif %}>{{ label }}</option>
+    {% for st in ["active", "needs_review", "qc_fail"] %}
+    <option value="{{ st }}" {% if st == status %}selected{% endif %}>{{ st }}</option>
     {% endfor %}
   </select>
   <select name="stage">
