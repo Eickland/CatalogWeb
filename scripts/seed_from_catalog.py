@@ -29,7 +29,9 @@ CREATE TABLE IF NOT EXISTS sample (
     sample_date TEXT DEFAULT '',
     status TEXT NOT NULL DEFAULT 'active',
     note TEXT DEFAULT '',
-    n_runs INTEGER NOT NULL DEFAULT 0
+    n_runs INTEGER NOT NULL DEFAULT 0,
+    stage TEXT NOT NULL DEFAULT 'registered',
+    request_id TEXT
 );
 CREATE TABLE IF NOT EXISTS run (
     run_id TEXT PRIMARY KEY,
@@ -109,17 +111,27 @@ def main() -> int:
             print(f"  {table}: нет в источнике, пропуск")
             continue
         use = [c for c in cols if c in have]
+        values_sql = ",".join("?" for _ in use)
+        # в источнике нет stage — исторические пробы считаются зарегистрированными
+        if table == "sample" and "stage" not in use:
+            use_with_stage = use + ["stage"]
+            values_sql += ",'registered'"
+        else:
+            use_with_stage = use
         rows = src.execute(f"SELECT {','.join(use)} FROM {table}").fetchall()
         if not rows:
             print(f"  {table}: 0")
             continue
-        placeholders = ",".join("?" for _ in use)
         dst.executemany(
-            f"INSERT OR REPLACE INTO {table} ({','.join(use)}) VALUES ({placeholders})",
+            f"INSERT OR REPLACE INTO {table} ({','.join(use_with_stage)}) "
+            f"VALUES ({values_sql})",
             rows,
         )
         dst.commit()
         print(f"  {table}: {len(rows)}")
+
+    dst.execute("UPDATE sample SET stage = 'registered' "
+                "WHERE stage IS NULL OR stage = ''")
 
     counts = {t: dst.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in TABLES}
     # чистим проекты без образцов и пересчитываем число съёмок

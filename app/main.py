@@ -1,59 +1,44 @@
 """CatalogWeb: каталог образцов и съёмок масс-спектров.
 
 Читает `Main_db/index/catalog.sqlite` (или его копию) и отдаёт:
-  * HTML-страницы: проекты, образцы, съёмки, поиск;
+  * HTML-страницы: проекты, образцы, съёмки, поиск, заявки на новые пробы;
   * JSON API для msweb и скриптов.
 """
 from __future__ import annotations
 
 import base64
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any, Dict, List, Optional
+from urllib.parse import quote, unquote
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi import Depends, FastAPI, Form, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from . import config
-from .db import get_db, init_db
-from .models import Alias, FileLocation, FileObject, Project, Run, Sample
-
-BASE = __import__("pathlib").Path(__file__).resolve().parent
-templates = Jinja2Templates(directory=str(BASE / "templates"))
-
-# Коды статусов остаются как есть в БД и в API; в интерфейсе показываем
-# человеческую подпись, а код держим в подсказке.
-STATUS_LABELS = {
-    "active": "активен",
-    "needs_review": "на проверке",
-    "qc_fail": "брак QC",
-    "primary": "основная",
-    "replicate": "повтор",
-}
-
-
-def status_label(value: str | None) -> str:
-    code = (value or "").strip()
-    if not code:
-        return "—"
-    return STATUS_LABELS.get(code, code)
-
-
-templates.env.filters["status_label"] = status_label
+from . import auth, config
+from .db import SessionLocal, engine, get_db, init_db
+from .migrate import ensure_schema
+from .models import Alias, FileLocation, FileObject, Project, Run, Sample, SampleRequest
+from .requests_web import router as requests_router
+from .templating import page_root, render, route_path
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
+    ensure_schema(engine)
+    with SessionLocal() as db:
+        auth.purge_expired(db)
+        auth.seed_default_admin(db)
     yield
 
 
 app = FastAPI(
     title=config.TITLE,
-    version="1.0",
+    version="1.1",
     lifespan=lifespan,
     root_path=config.ROOT_PATH,
     docs_url="/api/docs",
@@ -61,54 +46,133 @@ app = FastAPI(
     redoc_url=None,
 )
 
-
-def route_path(request: Request) -> str:
-    """Путь запроса без учёта префикса прокси (``/catalog``)."""
-    path = request.scope.get("path") or "/"
-    root = (request.scope.get("root_path") or "").rstrip("/")
-    if root and (path == root or path.startswith(root + "/")):
-        path = path[len(root):] or "/"
-    return path
-
-
-def page_root(request: Request) -> str:
-    """Префикс для ссылок и статики в шаблонах."""
-    return (request.scope.get("root_path") or "").rstrip("/")
-
-
-def render(request: Request, name: str, context: Dict[str, Any]) -> HTMLResponse:
-    context.setdefault("title", config.TITLE)
-    context["root"] = page_root(request)
-    context["here"] = route_path(request)
-    return templates.TemplateResponse(request, name, context)
+app.include_router(requests_router)
 
 
 @app.middleware("http")
-async def auth(request: Request, call_next):
+async def auth_middleware(request: Request, call_next):
     # Страховка: если процесс запущен без `uvicorn --root-path` (например,
     # вручную), префикс всё равно берём из конфигурации.
     if config.ROOT_PATH and not request.scope.get("root_path"):
         request.scope["root_path"] = config.ROOT_PATH
     path = route_path(request)
-    if not config.WEB_PASSWORD or path == "/api/health" or path.startswith("/static"):
+    if path.startswith("/static") or path in ("/api/health", "/login"):
         return await call_next(request)
+
+    request.state.user = None
+    request.state.session_token = None
+    request.state.csrf = ""
+    request.state.api_key = False
+
     # ключ API действует только на JSON API, но не открывает HTML-интерфейс
-    if (config.API_KEY and path.startswith("/api/")
+    if (path.startswith("/api/") and config.API_KEY
             and request.headers.get("x-api-key") == config.API_KEY):
+        request.state.api_key = True
+        request.state.nav_pending = 0
         return await call_next(request)
-    header = request.headers.get("authorization", "")
-    if header.startswith("Basic "):
-        try:
-            user, pwd = base64.b64decode(header[6:]).decode().split(":", 1)
-            if user == config.WEB_USER and pwd == config.WEB_PASSWORD:
-                return await call_next(request)
-        except Exception:  # noqa: BLE001
-            pass
-    return Response("Unauthorized", status_code=401,
-                    headers={"WWW-Authenticate": 'Basic realm="CatalogWeb"'})
+
+    nav_pending = 0
+    user = None
+    users_exist = False
+    with SessionLocal() as db:
+        token = request.cookies.get(auth.SESSION_COOKIE)
+        if token:
+            rec = auth.session_by_token(db, token)
+            if rec is not None:
+                user = auth.get_user(db, rec.login)
+                if user is not None and user.active:
+                    request.state.session_token = rec.token
+                    request.state.csrf = rec.csrf
+                else:
+                    user = None
+        users_exist = auth.user_count(db) > 0
+        if user is not None and user.role in ("operator", "admin"):
+            nav_pending = int(db.scalar(
+                select(func.count()).select_from(SampleRequest)
+                .where(SampleRequest.state == "submitted")) or 0)
+
+    if user is not None:
+        request.state.user = user
+        request.state.nav_pending = nav_pending
+        return await call_next(request)
+
+    # аварийный вход админа по Basic (скрипты, восстановление доступа)
+    if config.WEB_PASSWORD:
+        header = request.headers.get("authorization", "")
+        if header.startswith("Basic "):
+            try:
+                login, pwd = base64.b64decode(header[6:]).decode().split(":", 1)
+                if login == config.WEB_USER and pwd == config.WEB_PASSWORD:
+                    request.state.user = auth.VirtualUser(config.WEB_USER, "Администратор (Basic)", "admin")
+                    request.state.nav_pending = nav_pending
+                    return await call_next(request)
+            except Exception:  # noqa: BLE001
+                pass
+
+    # открытый режим — только локальная разработка без пароля и без пользователей
+    if not users_exist and not config.WEB_PASSWORD:
+        request.state.user = auth.OPEN_USER
+        request.state.nav_pending = nav_pending
+        return await call_next(request)
+
+    if path.startswith("/api/"):
+        return JSONResponse({"detail": "unauthorized"}, status_code=401)
+    nxt = path + (("?" + request.url.query) if request.url.query else "")
+    return RedirectResponse(f"{page_root(request)}/login?next={quote(nxt, safe='/')}",
+                            status_code=303)
 
 
-app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
+app.mount("/static", StaticFiles(directory=str(Path(__file__).resolve().parent / "static")), name="static")
+
+
+@app.get("/login", response_class=HTMLResponse, include_in_schema=False)
+def login_page(request: Request, next: str = ""):
+    if getattr(request.state, "user", None) is not None:
+        return RedirectResponse(f"{page_root(request)}/requests", status_code=303)
+    return render(request, "login.html", {"next": _safe_next(next), "error": ""})
+
+
+@app.post("/login", include_in_schema=False)
+def login_submit(request: Request, login: str = Form(""), password: str = Form(""),
+                 next: str = Form(""), db: Session = Depends(get_db)):
+    user = auth.authenticate(db, login, password)
+    if user is None:
+        return render(request, "login.html", {
+            "next": _safe_next(next), "error": "Неверный логин или пароль",
+            "login": login,
+        }, status_code=401)
+    rec = auth.create_session(db, user.login)
+    root = page_root(request)
+    target = _safe_next(next)
+    if not target:
+        target = root + "/requests"
+    elif not (target == root or target.startswith(root + "/")):
+        target = root + target
+    response = RedirectResponse(target, status_code=303)
+    response.set_cookie(auth.SESSION_COOKIE, rec.token, httponly=True, samesite="lax",
+                        max_age=config.SESSION_DAYS * 86400,
+                        secure=request.url.scheme == "https")
+    return response
+
+
+@app.post("/logout", include_in_schema=False)
+def logout(request: Request, csrf: str = Form(""), db: Session = Depends(get_db)):
+    token = request.cookies.get(auth.SESSION_COOKIE)
+    if token:
+        rec = auth.session_by_token(db, token)
+        if rec is not None and getattr(request.state, "csrf", "") and csrf != request.state.csrf:
+            raise HTTPException(403, "форма устарела — обновите страницу")
+        auth.drop_session(db, token)
+    response = RedirectResponse(f"{page_root(request)}/login", status_code=303)
+    response.delete_cookie(auth.SESSION_COOKIE)
+    return response
+
+
+def _safe_next(value: str) -> str:
+    value = unquote(value or "").strip()
+    if value.startswith("/") and not value.startswith("//"):
+        return value
+    return ""
 
 
 # ---------------------------------------------------------------- helpers
@@ -148,13 +212,17 @@ def stats(db: Session) -> Dict[str, Any]:
         "locations": count(FileLocation),
         "aliases": count(Alias),
         "needs_review": count(Sample, Sample.status == "needs_review"),
+        "awaiting_run": count(Sample, Sample.stage == "awaiting_run"),
+        "measured": count(Sample, Sample.stage == "measured"),
+        "requests_submitted": count(SampleRequest, SampleRequest.state == "submitted"),
+        "requests_approved": count(SampleRequest, SampleRequest.state == "approved"),
         "by_status": by_status,
         "projects": by_project,
     }
 
 
 def sample_filters(q: Optional[str], project: Optional[str], kind: Optional[str],
-                   status: Optional[str]):
+                   status: Optional[str], stage: Optional[str] = None):
     conds = []
     if q:
         like = f"%{q.strip()}%"
@@ -166,6 +234,8 @@ def sample_filters(q: Optional[str], project: Optional[str], kind: Optional[str]
         conds.append(Sample.kind == kind)
     if status:
         conds.append(Sample.status == status)
+    if stage:
+        conds.append(Sample.stage == stage)
     return conds
 
 
@@ -207,9 +277,9 @@ def index(request: Request, db: Session = Depends(get_db)):
 
 @app.get("/samples", response_class=HTMLResponse, include_in_schema=False)
 def samples_page(request: Request, q: str = "", project: str = "", kind: str = "",
-                 status: str = "", page: int = 1, db: Session = Depends(get_db)):
+                 status: str = "", stage: str = "", page: int = 1, db: Session = Depends(get_db)):
     limit, offset = 50, (max(page, 1) - 1) * 50
-    conds = sample_filters(q, project, kind, status)
+    conds = sample_filters(q, project, kind, status, stage)
     total = int(db.scalar(select(func.count()).select_from(Sample).where(*conds)) or 0)
     rows = db.execute(
         select(Sample, Project.name)
@@ -219,7 +289,7 @@ def samples_page(request: Request, q: str = "", project: str = "", kind: str = "
     projects = [p["project_id"] for p in project_counts(db)]
     return render(request, "samples.html", {
         "rows": rows, "total": total, "page": page, "pages": max((total + 49) // 50, 1),
-        "q": q, "project": project, "kind": kind, "status": status,
+        "q": q, "project": project, "kind": kind, "status": status, "stage": stage,
         "projects": projects,
     })
 
@@ -233,8 +303,9 @@ def sample_page(request: Request, sample_id: str, db: Session = Depends(get_db))
                       .order_by(Run.run_date.desc(), Run.run_id.desc())).all()
     payloads = [run_payload(db, r) for r in runs]
     project = db.get(Project, sample.project_id)
+    req = db.get(SampleRequest, sample.request_id) if sample.request_id else None
     return render(request, "sample.html", {
-        "sample": sample, "runs": payloads, "project": project,
+        "sample": sample, "runs": payloads, "project": project, "request_ref": req,
     })
 
 
@@ -315,7 +386,8 @@ def api_samples(q: str = "", project: str = "", kind: str = "", status: str = ""
     return {"total": total, "items": [
         {"sample_id": s.sample_id, "project": s.project_id, "name": s.name,
          "kind": s.kind, "date": s.sample_date, "status": s.status,
-         "n_runs": s.n_runs, "note": s.note} for s in rows]}
+         "stage": s.stage, "request": s.request_id, "n_runs": s.n_runs,
+         "note": s.note} for s in rows]}
 
 
 @app.get("/api/samples/{sample_id}", tags=["catalog"])
@@ -328,8 +400,8 @@ def api_sample(sample_id: str, db: Session = Depends(get_db)):
     return {
         "sample_id": sample.sample_id, "project": sample.project_id,
         "name": sample.name, "kind": sample.kind, "date": sample.sample_date,
-        "status": sample.status, "note": sample.note,
-        "runs": [run_payload(db, r) for r in runs],
+        "status": sample.status, "stage": sample.stage, "request": sample.request_id,
+        "note": sample.note, "runs": [run_payload(db, r) for r in runs],
     }
 
 
@@ -365,8 +437,15 @@ def api_search(q: str = "", db: Session = Depends(get_db)):
 
 @app.exception_handler(404)
 async def not_found(request: Request, exc: HTTPException):
-    if request.url.path.startswith("/api/"):
+    if route_path(request).startswith("/api/"):
         return JSONResponse({"detail": exc.detail}, status_code=404)
-    context = {"title": config.TITLE, "root": page_root(request),
-               "here": route_path(request), "detail": exc.detail}
-    return templates.TemplateResponse(request, "404.html", context, status_code=404)
+    return HTMLResponse(f"<h1>404</h1><p>{exc.detail}</p>", status_code=404)
+
+
+@app.exception_handler(403)
+async def forbidden(request: Request, exc: HTTPException):
+    if route_path(request).startswith("/api/"):
+        return JSONResponse({"detail": exc.detail}, status_code=403)
+    return render(request, "error.html", {
+        "code": 403, "message": exc.detail or "Недостаточно прав",
+    }, status_code=403)

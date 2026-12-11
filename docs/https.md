@@ -62,9 +62,9 @@ python3 -c "import secrets; print(secrets.token_urlsafe(32))"   # API_KEY
 ```powershell
 cd C:\Users\Kirill\Desktop\Lab
 
-scp CatalogWeb\app\config.py CatalogWeb\app\main.py root@mass-spectrim-webinterface.ru:~/CatalogWeb/app/
+scp CatalogWeb\app\*.py root@mass-spectrim-webinterface.ru:~/CatalogWeb/app/
 scp CatalogWeb\app\templates\*.html root@mass-spectrim-webinterface.ru:~/CatalogWeb/app/templates/
-scp CatalogWeb\Dockerfile CatalogWeb\docker-compose.yml CatalogWeb\.env.example root@mass-spectrim-webinterface.ru:~/CatalogWeb/
+scp CatalogWeb\Dockerfile CatalogWeb\docker-compose.yml CatalogWeb\requirements.txt CatalogWeb\.env.example root@mass-spectrim-webinterface.ru:~/CatalogWeb/
 scp CatalogWeb\scripts\docker-entrypoint.sh root@mass-spectrim-webinterface.ru:~/CatalogWeb/scripts/
 scp -r CatalogWeb\deploy root@mass-spectrim-webinterface.ru:~/CatalogWeb/
 ```

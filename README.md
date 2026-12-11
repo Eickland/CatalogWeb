@@ -15,14 +15,19 @@ Main_db/index/catalog.sqlite ──seed──▶ CatalogWeb/data/catalog.sqlite
 ```
 CatalogWeb/
   app/
-    main.py        FastAPI: страницы и API
+    main.py        FastAPI: страницы, API, вход
     models.py      project / sample / run / file_object / file_location / alias
+                   + user / sample_request / request_item / comment / request_event / session
+    auth.py        пользователи, scrypt-пароли, сессии, роли
+    requests_web.py заявки на новые пробы: форма, проверка, одобрение, съёмки
+    templating.py  общее Jinja-окружение
+    migrate.py     мягкая миграция схемы при старте
     db.py          SQLAlchemy, SQLite или PostgreSQL
-    config.py      DATA_PATH, DATABASE_URL, API_KEY, WEB_PASSWORD
+    config.py      DATA_PATH, DATABASE_URL, API_KEY, WEB_PASSWORD, ROOT_PATH
     templates/     HTML-страницы
     static/        стили
   scripts/seed_from_catalog.py   импорт существующего каталога
-  data/            catalog.sqlite (том контейнера)
+  data/            catalog.sqlite и data/requests/ (том контейнера)
   Dockerfile, docker-compose.yml, .env.example
 ```
 
@@ -50,6 +55,20 @@ docker compose up -d --build
 По умолчанию порт публикуется только на `127.0.0.1` (`BIND_ADDR`) — каталог
 предполагается за HTTPS-прокси. Для быстрой отладки без прокси можно поставить
 `BIND_ADDR=0.0.0.0`, но пароль и ключ пойдут открытым текстом.
+
+## Заявки на новые пробы
+
+В каталоге живёт процесс создания новых проб: сотрудник заполняет заявку
+(название, проект, таблица проб, протокол приготовления), оператор одобряет её
+или отклоняет с комментарием, при одобрении создаются пробы `S-xxxx` со
+статусом «ожидает съёмки», после съёмки оператор отмечает их снятыми.
+
+- Вход — `/login`; сотрудников заводит администратор на `/users`.
+- Первый запуск: админ создаётся из `WEB_USER`/`WEB_PASSWORD`, если
+  пользователей ещё нет.
+- `GET /api/exports/pending.csv` — выгрузка одобренных, но не снятых проб
+  для импорта в `Main_db`.
+- Подробности, статусы, ограничения — [docs/requests.md](docs/requests.md).
 
 ## Развёртывание на VPS
 
@@ -86,6 +105,7 @@ nginx срезает префикс и проксирует на контейн�
 | GET | `/api/runs/{run_id}` | съёмка, `fid`, файлы, локации |
 | GET | `/api/runs/{run_id}/path` | основной путь к `.d` (для резолвера) |
 | GET | `/api/search?q=` | образцы и съёмки по шифру, `run_id`, `fid` |
+| GET | `/api/exports/pending.csv` | одобренные пробы, ожидающие съёмки (API-ключ или оператор) |
 
 Доступ: HTTP Basic (`WEB_USER`/`WEB_PASSWORD`) или заголовок `X-API-Key`.
 Ключ действует только на пути `/api/` и HTML-интерфейс не открывает.
@@ -98,11 +118,13 @@ nginx срезает префикс и проксирует на контейн�
 |---|---|---|
 | `DATA_PATH` | `./data` | каталог с `catalog.sqlite` |
 | `DATABASE_URL` | SQLite в `DATA_PATH` | можно указать PostgreSQL |
-| `WEB_USER` / `WEB_PASSWORD` | `lab` / пусто | HTTP Basic; пустой пароль — интерфейс открыт |
+| `WEB_USER` / `WEB_PASSWORD` | `lab` / пусто | первый админ и аварийный Basic-вход; пустой пароль — открытый режим |
 | `API_KEY` | пусто | заголовок `X-API-Key` для `/api/` |
 | `PORT` | `8090` | порт на хосте |
 | `BIND_ADDR` | `127.0.0.1` | адрес публикации порта (`0.0.0.0` — наружу, для отладки) |
 | `ROOT_PATH` | пусто | префикс за прокси, например `/catalog` |
+| `SESSION_DAYS` | `14` | срок жизни сессии входа |
+| `PROTOCOL_MAX_MB` | `20` | максимальный размер протокола приготовления |
 
 ## Тесты
 
@@ -132,9 +154,15 @@ CREATE INDEX ix_spectra_raw_run ON spectra(raw_run_id);
 
 ## Резервная копия
 
-- SQLite: `sqlite3 data/catalog.sqlite ".backup backup.sqlite"`.
-- Каталог восстановим из `Main_db/index/catalog.sqlite` и `manifest.csv`,
-  поэтому критичных данных в нём нет — только удобство доступа.
+Теперь в каталоге есть данные, которых нет в `Main_db`: заявки, комментарии и
+протоколы приготовления. Их нужно беречь.
+
+- База: `sqlite3 data/catalog.sqlite ".backup backup.sqlite"`.
+- Протоколы: каталог `data/requests/` (том контейнера).
+- Минимум: ежедневный `tar czf catalog-backup-$(date +%F).tgz data/` вне `data/`
+  (например, в `~/backups`), плюс копия на рабочий компьютер.
+- Исторические пробы и съёмки по-прежнему восстановимы из
+  `Main_db/index/catalog.sqlite`.
 
 ## PostgreSQL
 

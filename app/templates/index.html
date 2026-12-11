@@ -7,7 +7,9 @@
   <div class="card"><span>{{ s.runs }}</span>съёмок</div>
   <div class="card"><span>{{ s.files }}</span>объектов</div>
   <div class="card"><span>{{ s.locations }}</span>локаций</div>
-  <a class="card{% if s.needs_review %} alert{% endif %}" href="{{ root }}/samples?status=needs_review"><span>{{ s.needs_review }}</span>на проверку</a>
+  <div class="card"><span>{{ s.needs_review }}</span>на проверку</div>
+  <div class="card"><a href="{{ root }}/requests?state=submitted"><span>{{ s.requests_submitted }}</span>заявок на проверке</a></div>
+  <div class="card"><a href="{{ root }}/samples?stage=awaiting_run"><span>{{ s.awaiting_run }}</span>ждут съёмки</a></div>
 </div>
 
 <h2>Проекты</h2>
