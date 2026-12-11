@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Страница не найдена</h1>
+<div class="empty">
+  <p>{{ detail[:1]|upper }}{{ detail[1:] }}.</p>
+  <p>Что можно сделать: <a href="{{ root }}/samples">открыть список образцов</a>, <a href="{{ root }}/search">найти образец по шифру</a> или <a href="{{ root }}/projects">посмотреть проекты</a>.</p>
+</div>
+{% endblock %}

@@ -24,6 +24,26 @@ from .models import Alias, FileLocation, FileObject, Project, Run, Sample
 BASE = __import__("pathlib").Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(BASE / "templates"))
 
+# Коды статусов остаются как есть в БД и в API; в интерфейсе показываем
+# человеческую подпись, а код держим в подсказке.
+STATUS_LABELS = {
+    "active": "активен",
+    "needs_review": "на проверке",
+    "qc_fail": "брак QC",
+    "primary": "основная",
+    "replicate": "повтор",
+}
+
+
+def status_label(value: str | None) -> str:
+    code = (value or "").strip()
+    if not code:
+        return "—"
+    return STATUS_LABELS.get(code, code)
+
+
+templates.env.filters["status_label"] = status_label
+
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -59,6 +79,7 @@ def page_root(request: Request) -> str:
 def render(request: Request, name: str, context: Dict[str, Any]) -> HTMLResponse:
     context.setdefault("title", config.TITLE)
     context["root"] = page_root(request)
+    context["here"] = route_path(request)
     return templates.TemplateResponse(request, name, context)
 
 
@@ -231,8 +252,10 @@ def project_page(request: Request, project_id: str, db: Session = Depends(get_db
         raise HTTPException(404, "проект не найден")
     samples = db.scalars(select(Sample).where(Sample.project_id == project_id)
                          .order_by(Sample.name).limit(1000)).all()
+    total = int(db.scalar(select(func.count()).select_from(Sample)
+                          .where(Sample.project_id == project_id)) or 0)
     return render(request, "project.html", {
-        "project": project, "samples": samples,
+        "project": project, "samples": samples, "total": total,
     })
 
 
@@ -344,4 +367,6 @@ def api_search(q: str = "", db: Session = Depends(get_db)):
 async def not_found(request: Request, exc: HTTPException):
     if request.url.path.startswith("/api/"):
         return JSONResponse({"detail": exc.detail}, status_code=404)
-    return HTMLResponse(f"<h1>404</h1><p>{exc.detail}</p>", status_code=404)
+    context = {"title": config.TITLE, "root": page_root(request),
+               "here": route_path(request), "detail": exc.detail}
+    return templates.TemplateResponse(request, "404.html", context, status_code=404)

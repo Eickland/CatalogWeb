@@ -2,39 +2,56 @@
 {% block content %}
 <h1>Поиск</h1>
 <form class="filters" method="get" action="{{ root }}/search">
-  <input type="search" name="q" value="{{ q }}" placeholder="шифр, run_id, fid, проект" autofocus>
+  <label class="sr-only" for="f-q">Шифр образца, run_id, fid или проект</label>
+  <input id="f-q" type="search" name="q" value="{{ q }}" placeholder="шифр, run_id, fid, проект" autofocus>
   <button type="submit">Найти</button>
 </form>
 
 {% if q %}
-  <h2>Образцы ({{ samples|length }})</h2>
-  <table>
-    <thead><tr><th>ID</th><th>Имя</th><th>Проект</th><th>Статус</th></tr></thead>
-    <tbody>
-    {% for s in samples %}
-      <tr>
-        <td><a href="{{ root }}/samples/{{ s.sample_id }}">{{ s.sample_id }}</a></td>
-        <td>{{ s.name }}</td>
-        <td>{{ s.project_id }}</td>
-        <td>{{ s.status }}</td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table>
+  {% if samples or runs %}
+    <h2>Образцы ({{ samples|length }})</h2>
+    {% if samples %}
+    <div class="scroll"><table>
+      <thead><tr><th>ID</th><th>Имя</th><th class="hide-tiny">Проект</th><th>Дата</th><th>Статус</th></tr></thead>
+      <tbody>
+      {% for s in samples %}
+        <tr>
+          <td class="id"><a href="{{ root }}/samples/{{ s.sample_id }}">{{ s.sample_id }}</a></td>
+          <td>{{ s.name }}</td>
+          <td class="hide-tiny">{{ s.project_id }}</td>
+          <td class="date">{{ s.sample_date or "—" }}</td>
+          <td><span class="tag {{ s.status }}" title="{{ s.status }}">{{ s.status|status_label }}</span></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <p class="muted">Образцов с таким шифром нет.</p>
+    {% endif %}
 
-  <h2>Съёмки ({{ runs|length }})</h2>
-  <table>
-    <thead><tr><th>run_id</th><th>Образец</th><th>Дата</th><th>fid</th></tr></thead>
-    <tbody>
-    {% for r in runs %}
-      <tr>
-        <td>{{ r.run_id }}</td>
-        <td><a href="{{ root }}/samples/{{ r.sample_id }}">{{ r.sample_id }}</a></td>
-        <td>{{ r.run_date or "—" }}</td>
-        <td><code>{{ (r.fid_sha256 or "")[:12] }}</code></td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table>
+    <h2>Съёмки ({{ runs|length }})</h2>
+    {% if runs %}
+    <div class="scroll"><table>
+      <thead><tr><th>run_id</th><th>Образец</th><th>Дата</th><th>fid</th></tr></thead>
+      <tbody>
+      {% for r in runs %}
+        <tr>
+          <td class="id">{{ r.run_id }}</td>
+          <td><a href="{{ root }}/samples/{{ r.sample_id }}">{{ r.sample_id }}</a></td>
+          <td class="date">{{ r.run_date or "—" }}</td>
+          <td><code class="hash" title="{{ r.fid_sha256 }}">{{ (r.fid_sha256 or "")[:12] }}…</code></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <p class="muted">Съёмок с таким run_id или fid нет.</p>
+    {% endif %}
+  {% else %}
+  <div class="empty">
+    <p>Ни образцов, ни съёмок по запросу «{{ q }}» не нашлось.</p>
+    <p>Искать можно по шифру образца, имени, run_id, началу fid или проекту. <a href="{{ root }}/samples">Все образцы</a></p>
+  </div>
+  {% endif %}
 {% endif %}
 {% endblock %}

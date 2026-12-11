@@ -1,35 +1,48 @@
 {% extends "base.html" %}
 {% block content %}
 <p><a href="{{ root }}/samples">← к образцам</a></p>
-<h1>{{ sample.name }} <small>{{ sample.sample_id }}</small></h1>
+<h1>{{ sample.name }} <small class="id">{{ sample.sample_id }}</small></h1>
 <dl class="meta">
   <dt>Проект</dt><dd>{% if project %}<a href="{{ root }}/projects/{{ project.project_id }}">{{ project.name }}</a>{% else %}{{ sample.project_id }}{% endif %}</dd>
   <dt>Тип</dt><dd>{{ "бланк" if sample.kind == "blank" else "образец" }}</dd>
   <dt>Дата</dt><dd>{{ sample.sample_date or "—" }}</dd>
-  <dt>Статус</dt><dd><span class="tag {{ sample.status }}">{{ sample.status }}</span></dd>
+  <dt>Статус</dt><dd><span class="tag {{ sample.status }}" title="{{ sample.status }}">{{ sample.status|status_label }}</span></dd>
   {% if sample.note %}<dt>Примечание</dt><dd>{{ sample.note }}</dd>{% endif %}
 </dl>
 
 <h2>Съёмки ({{ runs|length }})</h2>
-<table>
-  <thead><tr><th>run_id</th><th>Дата</th><th>Статус</th><th>fid</th><th class="num">Размер</th><th>Где лежит</th></tr></thead>
+<div class="scroll"><table>
+  <thead><tr><th>run_id</th><th>Дата</th><th>Статус</th><th class="hide-tiny">fid</th><th class="num hide-tiny">Размер</th><th>Где лежит</th></tr></thead>
   <tbody>
   {% for r in runs %}
     <tr>
-      <td>{{ r.run_id }}</td>
-      <td>{{ r.run_date or "—" }}</td>
-      <td>{{ r.status }}</td>
-      <td><code title="{{ r.fid_sha256 }}">{{ (r.fid_sha256 or "")[:12] }}</code></td>
-      <td class="num">{{ "%.1f МБ"|format(r.size_bytes / 1048576) if r.size_bytes else "—" }}</td>
+      <td class="id">{{ r.run_id }}</td>
+      <td class="date">{{ r.run_date or "—" }}</td>
+      <td><span class="tag {{ r.status }}" title="{{ r.status }}">{{ r.status|status_label }}</span></td>
+      <td class="hide-tiny">
+        {% if r.fid_sha256 %}
+        <span class="row-actions">
+          <code class="hash" title="{{ r.fid_sha256 }}">{{ r.fid_sha256[:12] }}…</code>
+          <button type="button" class="copy" data-copy="{{ r.fid_sha256 }}" aria-label="Скопировать полный хеш fid съёмки {{ r.run_id }}">Копировать хеш</button>
+        </span>
+        {% else %}—{% endif %}
+      </td>
+      <td class="num hide-tiny">{{ "%.1f МБ"|format(r.size_bytes / 1048576) if r.size_bytes else "—" }}</td>
       <td>
         {% for loc in r.locations %}
-          <div class="loc"><span class="drive">{{ loc.drive }}</span> {{ loc.path }}</div>
+          <div class="loc">
+            <span class="drive">{{ loc.drive }}</span>
+            <span class="path">{{ loc.path }}</span>
+            <button type="button" class="copy" data-copy="{{ loc.path }}" aria-label="Скопировать путь к съёмке {{ r.run_id }} ({{ loc.drive }})">Копировать путь</button>
+          </div>
         {% else %}
-          <em>нет локаций</em>
+          <em class="muted">нет локаций</em>
         {% endfor %}
       </td>
     </tr>
+  {% else %}
+    <tr><td colspan="6" class="muted">Съёмок у этого образца нет.</td></tr>
   {% endfor %}
   </tbody>
-</table>
+</table></div>
 {% endblock %}

@@ -3,22 +3,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
   <title>{{ title }}</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="{{ root }}/static/style.css">
 </head>
 <body>
+{% set h = here|default("") %}
 <header>
   <a class="brand" href="{{ root }}/">Каталог масс-спектров</a>
   <nav>
-    <a href="{{ root }}/samples">Образцы</a>
-    <a href="{{ root }}/projects">Проекты</a>
-    <a href="{{ root }}/search">Поиск</a>
-    <a href="{{ root }}/api/docs">API</a>
+    <a href="{{ root }}/samples"{% if h.startswith("/samples") %} aria-current="page"{% endif %}>Образцы</a>
+    <a href="{{ root }}/projects"{% if h.startswith("/projects") %} aria-current="page"{% endif %}>Проекты</a>
+    <a href="{{ root }}/search"{% if h.startswith("/search") %} aria-current="page"{% endif %}>Поиск</a>
+    <a href="{{ root }}/api/docs"{% if h.startswith("/api") %} aria-current="page"{% endif %}>API</a>
   </nav>
 </header>
 <main>
   {% block content %}{% endblock %}
 </main>
-<footer>CatalogWeb · Main_db · {{ title }}</footer>
+<footer>CatalogWeb. Данные из Main_db.</footer>
+<script>
+document.documentElement.classList.add("js");
+document.addEventListener("click", function (event) {
+  var button = event.target.closest("[data-copy]");
+  if (!button) return;
+  var text = button.getAttribute("data-copy");
+  var label = button.getAttribute("data-label") || button.textContent;
+  button.setAttribute("data-label", label);
+  function settle(ok) {
+    if (!ok) return;
+    button.textContent = "Скопировано";
+    button.classList.add("done");
+    window.setTimeout(function () {
+      button.textContent = label;
+      button.classList.remove("done");
+    }, 1600);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () { settle(true); },
+      function () { settle(false); });
+    return;
+  }
+  var area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.top = "-1000px";
+  document.body.appendChild(area);
+  area.select();
+  var copied = false;
+  try { copied = document.execCommand("copy"); } catch (err) { copied = false; }
+  document.body.removeChild(area);
+  settle(copied);
+});
+</script>
 </body>
 </html>
